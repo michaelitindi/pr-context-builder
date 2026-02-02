@@ -1,4 +1,5 @@
 export { ContextPanel } from './ContextPanel';
+export { ConnectedContextPanel } from './ConnectedContextPanel';
 export { JiraTicketCard } from './JiraTicketCard';
 export { SlackThreadDigest } from './SlackThreadDigest';
 export { AISummaryBlock } from './AISummaryBlock';
