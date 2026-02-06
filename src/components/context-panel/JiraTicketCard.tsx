@@ -6,6 +6,7 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { JiraTicket } from '@/types/context';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -41,6 +42,7 @@ export function JiraTicketCard({ ticket }: JiraTicketCardProps) {
   const handleCopyId = async () => {
     await navigator.clipboard.writeText(ticket.key);
     setCopied(true);
+    toast.success('Ticket ID copied to clipboard');
     setTimeout(() => setCopied(false), 2000);
   };
 

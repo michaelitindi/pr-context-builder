@@ -3,27 +3,32 @@
 export type RiskLevel = 'low' | 'medium' | 'high';
 
 export interface JiraTicket {
-  id: string;
+  id?: string;
   key: string;
   summary: string;
   status: string;
+  statusCategory?: string;
   assignee: {
     name: string;
     avatarUrl: string;
-  };
-  acceptanceCriteria: string[];
+  } | null;
+  priority?: string;
+  type?: string;
+  description?: string;
+  acceptanceCriteria?: string[];
   url: string;
 }
 
 export interface SlackThread {
-  id: string;
+  id?: string;
   channelName: string;
   messages: SlackMessage[];
   url: string;
+  replyCount?: number;
 }
 
 export interface SlackMessage {
-  id: string;
+  id?: string;
   author: {
     name: string;
     avatarUrl: string;
@@ -35,6 +40,8 @@ export interface SlackMessage {
 export interface AISummary {
   content: string;
   generatedAt: string;
+  keyChanges?: string[];
+  suggestedFocus?: string[];
 }
 
 export interface RiskAssessment {
@@ -44,9 +51,10 @@ export interface RiskAssessment {
 }
 
 export interface RiskReason {
-  type: 'security' | 'complexity' | 'tests' | 'breaking';
+  type: 'security' | 'complexity' | 'tests' | 'breaking' | 'testing' | 'performance';
   description: string;
   severity: RiskLevel;
+  file?: string;
 }
 
 export interface FileChange {
@@ -76,7 +84,7 @@ export interface PRContext {
   fileChanges: FileChange[];
   suggestedReviewers: SuggestedReviewer[];
   isLoading: boolean;
-  error: string | null;
+  error?: string | null;
 }
 
 export interface AuthState {

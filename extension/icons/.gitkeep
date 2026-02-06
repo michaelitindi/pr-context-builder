@@ -1,0 +1,17 @@
+# Extension Icons
+# 
+# SVG icons are provided (icon16.svg, icon32.svg, icon48.svg, icon128.svg)
+# 
+# To convert SVGs to PNGs (required for Chrome extension):
+# 
+# Option 1: Use an online converter like https://svgtopng.com
+# Option 2: Use ImageMagick:
+#   convert icon16.svg icon16.png
+#   convert icon32.svg icon32.png
+#   convert icon48.svg icon48.png
+#   convert icon128.svg icon128.png
+#
+# Or use a script like:
+#   for size in 16 32 48 128; do
+#     convert -background none icon${size}.svg icon${size}.png
+#   done

@@ -58,11 +58,15 @@ const getRiskIcon = (type: RiskReason['type']) => {
     case 'security':
       return Shield;
     case 'complexity':
+    case 'performance':
       return Flame;
     case 'tests':
+    case 'testing':
       return AlertTriangle;
     case 'breaking':
       return Zap;
+    default:
+      return AlertTriangle;
   }
 };
 

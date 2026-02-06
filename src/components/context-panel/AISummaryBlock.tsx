@@ -8,6 +8,7 @@ import {
   ThumbsDown,
   Sparkles,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { AISummary } from '@/types/context';
 import {
   Collapsible,
@@ -30,12 +31,14 @@ export function AISummaryBlock({ summary, onFeedback }: AISummaryBlockProps) {
   const handleCopy = async () => {
     await navigator.clipboard.writeText(summary.content);
     setCopied(true);
+    toast.success('Summary copied to clipboard');
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleFeedback = (positive: boolean) => {
     setFeedback(positive ? 'positive' : 'negative');
     onFeedback?.(positive);
+    toast.success('Thanks for your feedback!');
   };
 
   return (

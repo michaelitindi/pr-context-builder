@@ -26,6 +26,7 @@ export const mockJiraTicket: JiraTicket = {
     'Logout clears all stored credentials',
   ],
   url: 'https://jira.example.com/browse/PROJ-1234',
+  statusCategory: 'In Progress',
 };
 
 export const mockSlackThreads: SlackThread[] = [
@@ -139,7 +140,6 @@ export const mockPRContext: PRContext = {
   fileChanges: mockFileChanges,
   suggestedReviewers: mockSuggestedReviewers,
   isLoading: false,
-  error: null,
 };
 
 export const mockAuthState: AuthState = {

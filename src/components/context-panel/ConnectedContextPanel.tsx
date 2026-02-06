@@ -6,7 +6,6 @@
 
 import { useState, useEffect } from 'react';
 import { ContextPanel } from './ContextPanel';
-import { ContextPanelSkeleton } from './ContextPanelSkeleton';
 import { AuthenticationModal } from './AuthenticationModal';
 import { SettingsPanel } from './SettingsPanel';
 import { 
@@ -45,7 +44,7 @@ function transformPRContext(apiContext: APIPRContext | null): PRContext {
       riskAssessment: {
         level: 'low',
         score: 0,
-        factors: [],
+        reasons: [],
       },
     };
   }
@@ -56,9 +55,9 @@ function transformPRContext(apiContext: APIPRContext | null): PRContext {
         key: apiContext.jiraTickets[0].key,
         summary: apiContext.jiraTickets[0].summary,
         status: apiContext.jiraTickets[0].status,
-        statusCategory: apiContext.jiraTickets[0].statusCategory as 'To Do' | 'In Progress' | 'Done',
+        statusCategory: apiContext.jiraTickets[0].statusCategory,
         assignee: apiContext.jiraTickets[0].assignee,
-        priority: apiContext.jiraTickets[0].priority as 'Highest' | 'High' | 'Medium' | 'Low' | 'Lowest',
+        priority: apiContext.jiraTickets[0].priority,
         type: apiContext.jiraTickets[0].type,
         description: apiContext.jiraTickets[0].description,
         url: apiContext.jiraTickets[0].url,
@@ -67,15 +66,14 @@ function transformPRContext(apiContext: APIPRContext | null): PRContext {
 
   // Transform Slack threads
   const slackThreads: SlackThread[] = apiContext.slackThreads.map(thread => ({
-    channel: thread.channel,
-    channelId: thread.channel,
-    permalink: thread.permalink,
+    channelName: thread.channel,
+    url: thread.permalink,
     messages: [{
-      user: {
+      author: {
         name: thread.user,
         avatarUrl: '',
       },
-      text: thread.text,
+      content: thread.text,
       timestamp: thread.timestamp,
     }],
     replyCount: thread.replyCount,
@@ -83,27 +81,28 @@ function transformPRContext(apiContext: APIPRContext | null): PRContext {
 
   // Transform file changes
   const fileChanges: FileChange[] = apiContext.filesChanged.map(file => ({
-    filename: file.filename,
-    status: file.status as 'added' | 'modified' | 'deleted' | 'renamed',
+    path: file.filename,
     additions: file.additions,
     deletions: file.deletions,
-    patch: file.patch,
+    complexity: Math.min(Math.round((file.additions + file.deletions) / 20), 10),
   }));
 
   // Transform suggested reviewers
-  const suggestedReviewers: SuggestedReviewer[] = apiContext.suggestedReviewers.map(reviewer => ({
-    login: reviewer.login,
+  const suggestedReviewers: SuggestedReviewer[] = apiContext.suggestedReviewers.map((reviewer, idx) => ({
+    id: `reviewer-${idx}`,
+    name: reviewer.login,
+    username: reviewer.login,
     avatarUrl: reviewer.avatarUrl,
     expertise: reviewer.expertise,
-    reason: `${reviewer.contributions} contributions to modified files`,
+    codeOwnership: Math.min(reviewer.contributions * 10, 100),
   }));
 
   // Transform risk assessment
   const riskAssessment: RiskAssessment = {
     level: apiContext.riskAnalysis.level,
     score: apiContext.riskAnalysis.score,
-    factors: apiContext.riskAnalysis.factors.map(f => ({
-      type: f.type,
+    reasons: apiContext.riskAnalysis.factors.map(f => ({
+      type: f.type as RiskAssessment['reasons'][0]['type'],
       severity: f.severity,
       description: f.description,
       file: f.file,
@@ -113,7 +112,8 @@ function transformPRContext(apiContext: APIPRContext | null): PRContext {
   // Transform AI summary
   const aiSummary: AISummary | null = apiContext.aiSummary 
     ? {
-        summary: apiContext.aiSummary.summary,
+        content: apiContext.aiSummary.summary,
+        generatedAt: apiContext.fetchedAt,
         keyChanges: apiContext.aiSummary.keyChanges,
         suggestedFocus: apiContext.aiSummary.suggestedFocus,
       }
@@ -150,23 +150,27 @@ function transformConnections(connections: Connection[]): AuthState['connectedSe
   return result;
 }
 
-function transformSettings(settings: APIUserSettings | null): UserSettings {
-  if (!settings) {
+function transformSettings(apiSettings: APIUserSettings | null): UserSettings {
+  if (!apiSettings) {
     return {
       notificationsEnabled: true,
-      autoRefreshEnabled: true,
-      autoRefreshInterval: 300,
-      contextSources: ['github', 'jira', 'slack'],
-      theme: 'dark',
+      enabledSources: {
+        jira: true,
+        slack: true,
+        linear: false,
+      },
+      autoRefresh: true,
     };
   }
   
   return {
-    notificationsEnabled: settings.notificationsEnabled,
-    autoRefreshEnabled: settings.autoRefreshEnabled,
-    autoRefreshInterval: settings.autoRefreshInterval,
-    contextSources: settings.contextSources,
-    theme: settings.theme,
+    notificationsEnabled: apiSettings.notificationsEnabled,
+    enabledSources: {
+      jira: apiSettings.contextSources.includes('jira'),
+      slack: apiSettings.contextSources.includes('slack'),
+      linear: apiSettings.contextSources.includes('linear'),
+    },
+    autoRefresh: apiSettings.autoRefreshEnabled,
   };
 }
 
@@ -179,9 +183,9 @@ export function ConnectedContextPanel({
   const [showSettings, setShowSettings] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   
-  const { user, isAuthenticated, loading: authLoading, loginWithGitHub, logout } = useAuth();
-  const { connections, loading: connectionsLoading, connectProvider, disconnectProvider } = useConnections();
-  const { settings, loading: settingsLoading, updateSettings } = useSettings();
+  const { user, isAuthenticated, loading: authLoading, loginWithGitHub } = useAuth();
+  const { connections, connectProvider, disconnectProvider } = useConnections();
+  const { settings, updateSettings } = useSettings();
   const { context: apiContext, loading: contextLoading, error: contextError, refresh } = usePRContext(owner, repo, prNumber);
 
   // Show auth modal if not authenticated
@@ -204,12 +208,6 @@ export function ConnectedContextPanel({
   
   const authState: AuthState = {
     isAuthenticated,
-    user: user ? {
-      id: user.id,
-      name: user.name || '',
-      email: user.email,
-      avatarUrl: user.avatarUrl || '',
-    } : null,
     connectedServices: transformConnections(connections),
   };
 
@@ -217,7 +215,7 @@ export function ConnectedContextPanel({
   const contextWithState: PRContext = {
     ...prContext,
     isLoading: contextLoading || authLoading,
-    error: contextError || undefined,
+    error: contextError || null,
     repository: `${owner}/${repo}`,
     prNumber,
   };
@@ -226,11 +224,16 @@ export function ConnectedContextPanel({
   if (showAuth && !isAuthenticated) {
     return (
       <AuthenticationModal
-        onGitHubConnect={loginWithGitHub}
+        isOpen={true}
+        onClose={() => setShowAuth(false)}
         connectedServices={authState.connectedServices}
-        onJiraConnect={() => connectProvider('jira')}
-        onSlackConnect={() => connectProvider('slack')}
-        onLinearConnect={() => connectProvider('linear')}
+        onConnect={async (serviceId: string) => {
+          if (serviceId === 'github') {
+            loginWithGitHub();
+          } else {
+            connectProvider(serviceId as 'jira' | 'slack' | 'linear');
+          }
+        }}
       />
     );
   }
@@ -239,12 +242,32 @@ export function ConnectedContextPanel({
   if (showSettings) {
     return (
       <SettingsPanel
-        settings={transformedSettings}
-        connectedServices={authState.connectedServices}
+        isOpen={true}
         onClose={() => setShowSettings(false)}
-        onUpdateSettings={updateSettings}
-        onConnectService={connectProvider}
+        authState={authState}
+        settings={transformedSettings}
+        onUpdateSettings={(updates) => {
+          // Convert UserSettings updates to API format
+          const apiUpdates: Record<string, unknown> = {};
+          if (updates.notificationsEnabled !== undefined) {
+            apiUpdates.notificationsEnabled = updates.notificationsEnabled;
+          }
+          if (updates.autoRefresh !== undefined) {
+            apiUpdates.autoRefreshEnabled = updates.autoRefresh;
+          }
+          if (updates.enabledSources !== undefined) {
+            const sources: string[] = ['github'];
+            if (updates.enabledSources.jira) sources.push('jira');
+            if (updates.enabledSources.slack) sources.push('slack');
+            if (updates.enabledSources.linear) sources.push('linear');
+            apiUpdates.contextSources = sources;
+          }
+          updateSettings(apiUpdates as Parameters<typeof updateSettings>[0]);
+        }}
         onDisconnectService={disconnectProvider}
+        onConnectService={(serviceId: string) => {
+          connectProvider(serviceId as 'jira' | 'slack' | 'linear');
+        }}
       />
     );
   }

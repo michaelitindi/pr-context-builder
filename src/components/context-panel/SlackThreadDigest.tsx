@@ -6,6 +6,7 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { SlackThread } from '@/types/context';
 import {
   Collapsible,
@@ -50,6 +51,7 @@ export function SlackThreadDigest({ threads }: SlackThreadDigestProps) {
   const handleCopyLink = async (url: string) => {
     await navigator.clipboard.writeText(url);
     setCopiedUrl(url);
+    toast.success('Thread link copied to clipboard');
     setTimeout(() => setCopiedUrl(null), 2000);
   };
 
